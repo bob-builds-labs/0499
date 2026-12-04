@@ -40,12 +40,15 @@ fi
 
 # Generate user-data with variables substituted
 USER_DATA_GENERATED="${CLOUD_INIT_DIR}/user-data-generated"
-sed -e "s|\${VMID}|${VMID}|g" \
+
+sed -e "s|\${STATIC_IP}|${STATIC_IP}|g" \
+    -e "s|\${GATEWAY}|${GATEWAY}|g" \
+    -e "s|\${DNS_SERVER1}|${DNS_SERVER1}|g" \
+    -e "s|\${DNS_SERVER2}|${DNS_SERVER2}|g" \
+    -e "s|\${SSH_PUBLIC_KEY}|${SSH_PUBLIC_KEY}|g" \
     -e "s|\${VMNAME}|${VMNAME}|g" \
     -e "s|\${DOMAIN}|${DOMAIN}|g" \
-    -e "s|\${SSH_PUBLIC_KEY}|${SSH_PUBLIC_KEY}|g" \
     -e "s|\${CIPASSWORD}|${CIPASSWORD}|g" \
-    -e "s|\${CIPASSWORD_HASH}|${CIPASSWORD_HASH}|g" \
     -e "s|\${PPDM_PACKAGE_METHOD}|${PPDM_PACKAGE_METHOD}|g" \
     -e "s|\${PPDM_PACKAGE_FILE}|${PPDM_PACKAGE_FILE}|g" \
     -e "s|\${PPDM_PACKAGE_URL}|${PPDM_PACKAGE_URL}|g" \
@@ -92,23 +95,19 @@ fi
 
 # Generate cloud-init ISO
 echo "Generating cloud-init ISO..."
-ISO_FILE="${CLOUD_INIT_DIR}/cloud-init-${VMID}.iso"
-genisoimage -output "${ISO_FILE}" \
-    -volid cidata \
-    -joliet \
-    -rock \
-    "${USER_DATA_GENERATED}" \
-    "${META_DATA_GENERATED}" \
-    "${NETWORK_CONFIG_GENERATED}" 2>/dev/null
+ISO_DIR=$(mktemp -d)
+cp "${USER_DATA_GENERATED}" "${ISO_DIR}/user-data"
+cp "${META_DATA_GENERATED}" "${ISO_DIR}/meta-data"
+cp "${NETWORK_CONFIG_GENERATED}" "${ISO_DIR}/network-config"
+genisoimage -output "${CLOUD_INIT_DIR}/cloud-init-${VMID}.iso" \
+  -volid cidata \
+  -joliet \
+  -rock \
+  "${ISO_DIR}"
+rm -rf "${ISO_DIR}"
 
-if [ ! -f "${ISO_FILE}" ]; then
-    echo "Error: Failed to generate cloud-init ISO"
-    echo "Please ensure genisoimage is installed on this system"
-    exit 1
-fi
-
-echo "Creating PPDM Proxy VM..."
-echo "VM ID: ${VMID}"
+echo "Creating PPDM proxy VM..."
+echo "VMID: ${VMID}"
 echo "VM Name: ${VMNAME}"
 echo "FQDN: ${VMNAME}.${DOMAIN}"
 echo "Storage: ${STORAGE}"
