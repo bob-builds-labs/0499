@@ -10,16 +10,25 @@ fi
 # Load configuration
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# Accept config file argument or use default
-CONFIG_FILE="${1:-${SCRIPT_DIR}/config.sh}"
+# Accept config file arguments or use defaults
+GENERAL_CONFIG="${1:-${SCRIPT_DIR}/general.conf}"
+VM_CONFIG="${2:-${SCRIPT_DIR}/vm-config.conf}"
 
-# Validate and source configuration
-if [ ! -f "$CONFIG_FILE" ]; then
-    echo "Error: Configuration file not found: $CONFIG_FILE"
+# Validate and source general configuration
+if [ ! -f "$GENERAL_CONFIG" ]; then
+    echo "Error: General configuration file not found: $GENERAL_CONFIG"
     exit 1
 fi
 
-source "$CONFIG_FILE"
+source "$GENERAL_CONFIG"
+
+# Validate and source VM-specific configuration
+if [ ! -f "$VM_CONFIG" ]; then
+    echo "Error: VM-specific configuration file not found: $VM_CONFIG"
+    exit 1
+fi
+
+source "$VM_CONFIG"
 
 # Set CLOUD_INIT_DIR to script directory if not set
 CLOUD_INIT_DIR="${CLOUD_INIT_DIR:-${SCRIPT_DIR}}"
@@ -29,74 +38,8 @@ if [ ! -f "${CLOUD_INIT_DIR}/user-data" ] || [ ! -f "${CLOUD_INIT_DIR}/meta-data
     exit 1
 fi
 
-# Generate user-data with variables substituted
-USER_DATA_GENERATED="${CLOUD_INIT_DIR}/user-data-generated"
-
-sed -e "s|\${STATIC_IP}|${STATIC_IP}|g" \
-    -e "s|\${GATEWAY}|${GATEWAY}|g" \
-    -e "s|\${DNS_SERVER1}|${DNS_SERVER1}|g" \
-    -e "s|\${DNS_SERVER2}|${DNS_SERVER2}|g" \
-    -e "s|\${SSH_PUBLIC_KEY}|${SSH_PUBLIC_KEY}|g" \
-    -e "s|\${VMNAME}|${VMNAME}|g" \
-    -e "s|\${DOMAIN}|${DOMAIN}|g" \
-    -e "s|\${CIPASSWORD}|${CIPASSWORD}|g" \
-    -e "s|\${PPDM_PACKAGE_METHOD}|${PPDM_PACKAGE_METHOD}|g" \
-    -e "s|\${PPDM_PACKAGE_FILE}|${PPDM_PACKAGE_FILE}|g" \
-    -e "s|\${PPDM_PACKAGE_URL}|${PPDM_PACKAGE_URL}|g" \
-    -e "s|\${PPDM_PACKAGE_NFS_SERVER}|${PPDM_PACKAGE_NFS_SERVER}|g" \
-    -e "s|\${PPDM_PACKAGE_NFS_EXPORT}|${PPDM_PACKAGE_NFS_EXPORT}|g" \
-    -e "s|\${PPDM_PACKAGE_NFS_FILEPATH}|${PPDM_PACKAGE_NFS_FILEPATH}|g" \
-    -e "s|\${PPDM_PACKAGE_NFS_FILE}|${PPDM_PACKAGE_NFS_FILE}|g" \
-    -e "s|\${PPDM_PACKAGE_SCP_SERVER}|${PPDM_PACKAGE_SCP_SERVER}|g" \
-    -e "s|\${PPDM_PACKAGE_SCP_USER}|${PPDM_PACKAGE_SCP_USER}|g" \
-    -e "s|\${PPDM_PACKAGE_SCP_PATH}|${PPDM_PACKAGE_SCP_PATH}|g" \
-    -e "s|\${PPDM_PACKAGE_SSH_KEY}|${PPDM_PACKAGE_SSH_KEY}|g" \
-    -e "s|\${PPDM_PACKAGE_LOCAL_PATH}|${PPDM_PACKAGE_LOCAL_PATH}|g" \
-    -e "s|\${PROXMOX_IP}|${PROXMOX_IP}|g" \
-    -e "s|\${PPDM_PASSWORD}|${PPDM_PASSWORD}|g" \
-    -e "s|\${LOG_FILE}|${LOG_FILE}|g" \
-    "${CLOUD_INIT_DIR}/user-data" > "${USER_DATA_GENERATED}"
-
-# Generate meta-data with variables substituted
-META_DATA_GENERATED="${CLOUD_INIT_DIR}/meta-data-generated"
-sed -e "s|\${VMID}|${VMID}|g" \
-    -e "s|\${VMNAME}|${VMNAME}|g" \
-    -e "s|\${DOMAIN}|${DOMAIN}|g" \
-    "${CLOUD_INIT_DIR}/meta-data" > "${META_DATA_GENERATED}"
-
-# Generate network-config with variables substituted
-NETWORK_CONFIG_GENERATED="${CLOUD_INIT_DIR}/network-config-generated"
-sed -e "s|\${USE_DHCP}|${USE_DHCP}|g" \
-    -e "s|\${STATIC_IP}|${STATIC_IP}|g" \
-    -e "s|\${GATEWAY}|${GATEWAY}|g" \
-    -e "s|\${DNS_SERVER1}|${DNS_SERVER1}|g" \
-    -e "s|\${DNS_SERVER2}|${DNS_SERVER2}|g" \
-    "${CLOUD_INIT_DIR}/network-config" > "${NETWORK_CONFIG_GENERATED}"
-
-# If using DHCP, remove static IP configuration
-if [ "${USE_DHCP}" = "true" ]; then
-    sed -i '/addresses:/d' "${NETWORK_CONFIG_GENERATED}"
-    sed -i '/routes:/d' "${NETWORK_CONFIG_GENERATED}"
-    sed -i '/nameservers:/d' "${NETWORK_CONFIG_GENERATED}"
-    sed -i '/  - to:/d' "${NETWORK_CONFIG_GENERATED}"
-    sed -i '/    via:/d' "${NETWORK_CONFIG_GENERATED}"
-fi
-
-# Generate cloud-init ISO
-echo "Generating cloud-init ISO..."
-ISO_DIR=$(mktemp -d)
-cp "${USER_DATA_GENERATED}" "${ISO_DIR}/user-data"
-cp "${META_DATA_GENERATED}" "${ISO_DIR}/meta-data"
-cp "${NETWORK_CONFIG_GENERATED}" "${ISO_DIR}/network-config"
-genisoimage -output "${CLOUD_INIT_DIR}/cloud-init-${VMID}.iso" \
-  -volid cidata \
-  -joliet \
-  -rock \
-  "${ISO_DIR}"
-rm -rf "${ISO_DIR}"
-
-echo "Creating PPDM proxy VM..."
-echo "VMID: ${VMID}"
+echo "Creating PPDM Proxy VM..."
+echo "VM ID: ${VMID}"
 echo "VM Name: ${VMNAME}"
 echo "FQDN: ${VMNAME}.${DOMAIN}"
 echo "Storage: ${STORAGE}"
