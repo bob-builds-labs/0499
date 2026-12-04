@@ -1,102 +1,80 @@
 #!/bin/bash
-# Create Rocky Linux template VM with cloud-init configuration
-# This script creates a template VM that can be cloned for PPDM proxy deployments
+# General configuration file for PPDM proxy cloud-init deployment
+# This file contains common settings for all deployments
+# VM-specific settings (VMID, VMNAME, IP, etc.) should be in a separate VM config file
 
-# Load configuration
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Rocky Linux Cloud Image
+# Path to the qcow2 file in Proxmox ISO storage import folder
+# Upload the qcow2 to the Proxmox storage import folder first
+# Using LVM version for easier disk expansion
+CLOUD_IMAGE_PATH="import/Rocky-9-GenericCloud-LVM.latest.x86_64.qcow2"
+CLOUD_IMAGE_STORAGE="nfs"
 
-# Accept config file argument or use default
-CONFIG_FILE="${1:-${SCRIPT_DIR}/general.conf}"
+# Rocky Linux download URL (auto-download if image not found locally)
+ROCKY_IMAGE_URL="https://dl.rockylinux.org/pub/rocky/9/images/x86_64/Rocky-9-GenericCloud-LVM.latest.x86_64.qcow2"
 
-# Validate and source configuration
-if [ ! -f "$CONFIG_FILE" ]; then
-    echo "Error: Configuration file not found: $CONFIG_FILE"
-    exit 1
-fi
+# Disk format for VM disks (qcow2, raw, vmdk, etc.)
+# Default: qcow2 (recommended for most use cases)
+# Use raw for LVM storage backend
+DISK_FORMAT="qcow2"
 
-source "$CONFIG_FILE"
+# Proxmox Storage Configuration
+# Actual path to the Proxmox storage (varies by installation)
+STORAGE_PATH="/mnt/pve/nfs"
+STORAGE="nfs"
 
-echo "Creating Rocky Linux template VM..."
-echo "Template VMID: ${TEMPLATE_VMID}"
-echo "Template Name: ${TEMPLATE_NAME}"
-echo "Storage: ${STORAGE}"
-echo "Source Storage: ${CLOUD_IMAGE_STORAGE}"
-echo "Source Path: ${STORAGE_PATH}"
-echo ""
+# Template Configuration
+# Template VM for cloning (created once, then reused)
+TEMPLATE_VMID=9000
+TEMPLATE_NAME="rocky-9-template"
 
-# Check if template already exists
-if qm status ${TEMPLATE_VMID} &>/dev/null; then
-    echo "Template VM ${TEMPLATE_VMID} already exists."
-    echo "To recreate, first delete it with: qm destroy ${TEMPLATE_VMID}"
-    exit 1
-fi
+# SSH Public Key for rocky user
+SSH_PUBLIC_KEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGT1fHMK7PugX/j8jUligGrc3d7EYnFFHXlSUpDeBQ16"
 
-# Check if qcow2 exists in ISO storage
-if [ ! -f "${STORAGE_PATH}/${CLOUD_IMAGE_PATH}" ]; then
-    echo "Cloud image ${CLOUD_IMAGE_PATH} not found in ${CLOUD_IMAGE_STORAGE} storage."
-    echo ""
-    echo "Searching for Rocky Linux qcow2 files..."
-    ROCKY_IMAGE=$(ls ${STORAGE_PATH}/import/Rocky-9-GenericCloud-LVM*.qcow2 2>/dev/null | head -1)
+# Password for rocky user (optional, for password-based authentication)
+# Leave empty to use SSH key authentication only
+CIPASSWORD="Password123!"
 
-    if [ -n "$ROCKY_IMAGE" ]; then
-        echo "Found: $ROCKY_IMAGE"
-        echo "Using this image instead."
-        CLOUD_IMAGE_PATH="${ROCKY_IMAGE#${STORAGE_PATH}/}"
-    else
-        echo "No Rocky Linux cloud image found locally."
-        echo "Downloading from Rocky Linux official mirror..."
-        echo "URL: ${ROCKY_IMAGE_URL}"
-        echo ""
+# Hashed password for cloud-init (SHA-512)
+CIPASSWORD_HASH="$6$hr0LYpmq7fYx1GCV$PZUjs6lAA7Xv/oxpfhcJ5mDsOBFmSXnhd0RMVp8UKQ0ggXn5IpDYL2UXcg7RqhhND5YFAXfvXmBE6ZzUGopj20"
 
-        mkdir -p "${STORAGE_PATH}/import"
-        if curl -L -o "${STORAGE_PATH}/${CLOUD_IMAGE_PATH}" "${ROCKY_IMAGE_URL}"; then
-            echo "Download complete: ${STORAGE_PATH}/${CLOUD_IMAGE_PATH}"
-        else
-            echo "Error: Failed to download Rocky Linux image."
-            echo ""
-            echo "Please download manually and place in ${STORAGE_PATH}/import/:"
-            echo "  curl -L -o ${STORAGE_PATH}/${CLOUD_IMAGE_PATH} ${ROCKY_IMAGE_URL}"
-            echo ""
-            exit 1
-        fi
-    fi
-fi
+# PPDM Package Configuration
+# Download method: http, nfs, scp, or local
+PPDM_PACKAGE_METHOD="nfs"
 
-# Create template VM
-echo "Creating template VM ${TEMPLATE_VMID}..."
-qm create ${TEMPLATE_VMID} \
-  --name "${TEMPLATE_NAME}" \
-  --ostype l26 \
-  --machine q35 \
-  --bios seabios \
-  --memory 2048 \
-  --cores 2 \
-  --sockets 1 \
-  --cpu host \
-  --scsihw virtio-scsi-single \
-  --net0 virtio,bridge=${BRIDGE} \
-  --onboot 0
+# PPDM package filename (used in all paths below)
+PPDM_PACKAGE_FILE="emc-vProxy-SPP-20.4.0.0-3-pack.tar.gz"
 
-# Import cloud image as OS disk
-echo "Importing disk from ${STORAGE_PATH}/${CLOUD_IMAGE_PATH}..."
-IMPORT_OUTPUT=$(qm importdisk ${TEMPLATE_VMID} ${STORAGE_PATH}/${CLOUD_IMAGE_PATH} ${STORAGE} --format ${DISK_FORMAT} 2>&1)
-echo "$IMPORT_OUTPUT"
+# HTTP/HTTPS method
+PPDM_PACKAGE_URL="http://your-web-server/${PPDM_PACKAGE_FILE}"
+PPDM_PACKAGE_HTTP_USERNAME="admin"
+PPDM_PACKAGE_HTTP_PASSWORD="Changeme1@95880ddd"
 
-# Extract the disk name from import output
-DISK_NAME=$(echo "$IMPORT_OUTPUT" | grep -oP "imported disk '\K[^']+" || echo "${STORAGE}:vm-${TEMPLATE_VMID}-disk-0")
+# NFS method
+PPDM_PACKAGE_NFS_SERVER="nas.demo.local"
+PPDM_PACKAGE_NFS_EXPORT="/datastore/shared"
+PPDM_PACKAGE_NFS_FILEPATH="artifacts/ppdm"
+PPDM_PACKAGE_NFS_FILE="${PPDM_PACKAGE_FILE}"
 
-# Attach the imported disk
-qm set ${TEMPLATE_VMID} \
-  --scsi0 ${DISK_NAME}
+# SCP/SFTP method
+PPDM_PACKAGE_SCP_SERVER="192.168.1.200"
+PPDM_PACKAGE_SCP_USER="username"
+PPDM_PACKAGE_SCP_PATH="/path/to/ppdm/packages/${PPDM_PACKAGE_FILE}"
+PPDM_PACKAGE_SSH_KEY="ssh-rsa AAAAB..."  # SSH private key for authentication
 
-# Resize the disk
-qm resize ${TEMPLATE_VMID} scsi0 60G
+# Local method (package uploaded to Proxmox storage)
+PPDM_PACKAGE_LOCAL_PATH="/var/lib/vz/images/${PPDM_PACKAGE_FILE}"
 
-# Convert to template
-qm template ${TEMPLATE_VMID}
+# Proxmox Inventory Configuration
+PROXMOX_IP="proxmox1.demo.local"
 
-echo ""
-echo "Template VM ${TEMPLATE_VMID} created successfully!"
-echo ""
-echo "The template is ready for cloning."
-echo "Run ./vm-create-cloudinit.sh to create PPDM proxy VMs from this template."
+# PPDM Admin Password (optional)
+# If set, will be used automatically in setup-ppdm.sh
+# If not set, user will be prompted interactively
+PPDM_PASSWORD=""
+
+# Cloud-init Configuration
+CLOUD_INIT_DIR="/home/cloud-init"
+
+# Log file for unattended scripts
+LOG_FILE="/var/log/ppdm-proxy-install.log"
