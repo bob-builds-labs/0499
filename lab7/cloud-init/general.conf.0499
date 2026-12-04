@@ -23,6 +23,10 @@ DISK_FORMAT="qcow2"
 STORAGE_PATH="/mnt/pve/nfs"
 STORAGE="nfs"
 
+# Network Bridge
+# Default network bridge for VMs (typically the same for all VMs)
+BRIDGE="ovsbr0"
+
 # Template Configuration
 # Template VM for cloning (created once, then reused)
 TEMPLATE_VMID=9000
