@@ -6,7 +6,7 @@
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Accept config file argument or use default
-CONFIG_FILE="${1:-${SCRIPT_DIR}/config.sh}"
+CONFIG_FILE="${1:-${SCRIPT_DIR}/general.conf}"
 
 # Validate and source configuration
 if [ ! -f "$CONFIG_FILE" ]; then

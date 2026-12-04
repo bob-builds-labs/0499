@@ -25,7 +25,8 @@ The script uses a template approach:
 
 ```
 cloud-init/
-├── config.sh                 # Default configuration file
+├── general.conf              # General configuration (common settings for all VMs)
+├── vm-config-example.conf    # Example VM-specific configuration
 ├── meta-data                 # Cloud-init metadata (instance ID and hostname)
 ├── user-data                 # Cloud-init user data with embedded scripts
 ├── network-config            # Network configuration (static or DHCP)
@@ -37,66 +38,77 @@ cloud-init/
 
 ## Quick Start
 
-### 1. Create Environment Configuration File (Optional)
+### 1. Edit General Configuration
 
-Create a custom configuration file for your deployment (e.g., `proxproxy1.env`):
-
-```bash
-# Copy the default config as a template
-cp config.sh proxproxy1.env
-
-# Edit the custom configuration
-vim proxproxy1.env
-```
-
-### 2. Edit Configuration
-
-Edit your configuration file (config.sh or custom env file):
+Edit `general.conf` to set common settings for all deployments:
 
 ```bash
-# VM Configuration
-VMID=333
-VMNAME="proxproxy3"
-DOMAIN="home.labbuildr.com"
-STORAGE="iscsi-lvm"
-MEMORY=8096
-CORES=4
-OS_DISK_SIZE=60
-BRIDGE="vmbr0"
-
 # Rocky Linux Cloud Image
 CLOUD_IMAGE_PATH="import/Rocky-9-GenericCloud-LVM.latest.x86_64.qcow2"
-CLOUD_IMAGE_STORAGE="iso"
+CLOUD_IMAGE_STORAGE="ugreen"
 ROCKY_IMAGE_URL="https://dl.rockylinux.org/pub/rocky/9/images/x86_64/Rocky-9-GenericCloud-LVM.latest.x86_64.qcow2"
 
 # Disk format for VM disks (qcow2, raw, vmdk, etc.)
-# Default: qcow2 (recommended for most use cases)
-# Use raw for LVM storage backend
 DISK_FORMAT="qcow2"
 
 # Proxmox Storage Configuration
+STORAGE="ugreen"
 STORAGE_PATH="/mnt/pve/ISO"
 
 # Template Configuration
 TEMPLATE_VMID=9000
 TEMPLATE_NAME="rocky-9-template"
 
-# Network Configuration
-# Set USE_DHCP=true for dynamic IP assignment, or false for static IP
-USE_DHCP=false
+# PPDM Package Configuration
+PPDM_PACKAGE_METHOD="nfs"
+PPDM_PACKAGE_FILE="emc-vProxy-SPP-20.4.0.0-1-SNAPSHOT-pack.tar.gz"
+PPDM_PACKAGE_NFS_SERVER="192.168.1.135"
+PPDM_PACKAGE_NFS_EXPORT="/ISO"
+PPDM_PACKAGE_NFS_FILEPATH="artifacts/ppdm"
 
-# Static IP Configuration (only used if USE_DHCP=false)
-STATIC_IP="192.168.1.33"
-GATEWAY="192.168.1.1"
-DNS_SERVER1="192.168.1.44"
-DNS_SERVER2="8.8.8.8"
+# Proxmox Configuration
+PROXMOX_IP="192.168.1.210"
 
 # SSH Public Key for rocky user
 SSH_PUBLIC_KEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOQgzXQnigS35j715vl5CE5aY2dNM4YDOdp4sMLZ3Mfw"
 
 # Password for rocky and admin users (optional, for password-based authentication)
-# Leave empty to use SSH key authentication only
 CIPASSWORD="Password123!"
+```
+
+### 2. Create VM-Specific Configuration
+
+Create a VM-specific configuration file for each proxy (e.g., `proxproxy3.conf`):
+
+```bash
+# Copy the example config
+cp vm-config-example.conf proxproxy3.conf
+
+# Edit the VM-specific configuration
+vim proxproxy3.conf
+```
+
+Edit the VM-specific settings:
+
+```bash
+# VM Configuration
+VMID=333
+VMNAME="proxproxy3"
+DOMAIN="home.labbuildr.com"
+
+# Network Configuration
+USE_DHCP=false
+STATIC_IP="192.168.1.33"
+GATEWAY="192.168.1.1"
+DNS_SERVER1="192.168.1.44"
+DNS_SERVER2="8.8.8.8"
+
+# VM Resources
+MEMORY=8096
+CORES=4
+OS_DISK_SIZE=60
+BRIDGE="vmbr0"
+```
 
 # PPDM Admin Password (optional)
 # If set, will be used automatically in setup-ppdm.sh
@@ -140,11 +152,11 @@ CLOUD_INIT_DIR="/home/cloud-init"
 Run the template creation script:
 
 ```bash
-# Using default config.sh
+# Using default general.conf
 ./create-template.sh
 
-# Using custom env file
-./create-template.sh proxproxy1.env
+# Using custom general config
+./create-template.sh my-general.conf
 ```
 
 This creates a template VM (VMID 9000) from the Rocky Linux cloud image. The script will:
@@ -155,14 +167,15 @@ This creates a template VM (VMID 9000) from the Rocky Linux cloud image. The scr
 
 ### 4. Create PPDM Proxy VM
 
-Run the VM creation script:
+Run the VM creation script with both general and VM-specific configs:
 
 ```bash
-# Using default config.sh
-./vm-create-cloudinit.sh
+# Using default configs
+./vm-create-cloudinit.sh general.conf vm-config.conf
 
-# Using custom env file
-./vm-create-cloudinit.sh proxproxy1.env
+# Using custom configs
+./vm-create-cloudinit.sh general.conf proxproxy3.conf
+./vm-create-cloudinit.sh general.conf proxproxy4.conf
 ```
 
 This clones from the template and creates the PPDM proxy VM with cloud-init configuration.
@@ -220,6 +233,8 @@ USE_DHCP=true
 ```bash
 PPDM_PACKAGE_METHOD="http"
 PPDM_PACKAGE_URL="http://your-web-server/package.tar.gz"
+PPDM_PACKAGE_HTTP_USERNAME="admin"
+PPDM_PACKAGE_HTTP_PASSWORD="password"
 ```
 
 **NFS:**

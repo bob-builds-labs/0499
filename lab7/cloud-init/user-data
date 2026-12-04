@@ -155,13 +155,24 @@ write_files:
       case "$PPDM_METHOD" in
         http)
           log "Downloading from HTTP/HTTPS..."
-          if curl -o /home/admin/${PPDM_FILE} ${PPDM_PACKAGE_URL}; then
-            tar xzfv /home/admin/${PPDM_FILE} -C /home/admin/
-            chown -R admin:admin /home/admin/emc-vProxy-SPP
-            log "PPDM package downloaded and extracted successfully."
+          if [ -n "${PPDM_PACKAGE_HTTP_USERNAME}" ]; then
+            if curl -u "${PPDM_PACKAGE_HTTP_USERNAME}:${PPDM_PACKAGE_HTTP_PASSWORD}" -o /home/admin/${PPDM_FILE} ${PPDM_PACKAGE_URL}; then
+              tar xzfv /home/admin/${PPDM_FILE} -C /home/admin/
+              chown -R admin:admin /home/admin/emc-vProxy-SPP
+              log "PPDM package downloaded and extracted successfully."
+            else
+              log "Warning: Failed to download PPDM package from HTTP."
+              log "You can manually download the package to /home/admin/ and run setup-ppdm.sh"
+            fi
           else
-            log "Warning: Failed to download PPDM package from HTTP."
-            log "You can manually download the package to /home/admin/ and run setup-ppdm.sh"
+            if curl -o /home/admin/${PPDM_FILE} ${PPDM_PACKAGE_URL}; then
+              tar xzfv /home/admin/${PPDM_FILE} -C /home/admin/
+              chown -R admin:admin /home/admin/emc-vProxy-SPP
+              log "PPDM package downloaded and extracted successfully."
+            else
+              log "Warning: Failed to download PPDM package from HTTP."
+              log "You can manually download the package to /home/admin/ and run setup-ppdm.sh"
+            fi
           fi
           ;;
         nfs)
