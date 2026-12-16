@@ -8,7 +8,7 @@ systemctl enable --now nftables chronyd
 # only if you protect PowerStore over iSCSI (20.4+)
 # dnf -y install iscsi-initiator-utils && systemctl enable --now iscsid
 EOF
-``
+```
 
 ```bash
 sudo bash <<'EOF'
