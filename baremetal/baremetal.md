@@ -26,3 +26,9 @@ passwd ppdmadmin
 echo 'ppdmadmin ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/ppdmadmin
 chmod 440 /etc/sudoers.d/ppdmadmin
 ```
+
+```bash
+sudo setenforce 0                                   # temporary, until reboot
+sudo sed -i 's/^SELINUX=.*/SELINUX=permissive/' /etc/selinux/config   # persistent
+getenforce
+```
