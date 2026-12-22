@@ -104,8 +104,9 @@ DNS_SERVER1="192.168.1.44"
 DNS_SERVER2="8.8.8.8"
 
 # VM Resources
-MEMORY=8096
-CORES=4
+# PROXY_SIZE: 100 = full capacity (4 CPU / 8GB RAM), 50 = half capacity (2 CPU / 4GB RAM)
+# Default: 100 if not specified
+PROXY_SIZE=100
 OS_DISK_SIZE=60
 BRIDGE="vmbr0"
 ```
@@ -269,6 +270,20 @@ DISK_FORMAT="qcow2"
 # raw (required for LVM storage)
 DISK_FORMAT="raw"
 ```
+
+### Proxy Size Configuration
+
+The `PROXY_SIZE` variable in VM config files automatically sets CPU and memory resources:
+
+```bash
+# Full capacity (default)
+PROXY_SIZE=100  # 4 CPU / 8GB RAM
+
+# Half capacity (for smaller VMs)
+PROXY_SIZE=50   # 2 CPU / 4GB RAM
+```
+
+The script automatically calculates the correct CPU/memory values and passes the capacity percentage to the PPDM installer via `--proxmox-capacity-percentage`.
 
 ## Requirements
 

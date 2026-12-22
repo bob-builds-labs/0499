@@ -283,7 +283,8 @@ write_files:
         --proxy-password=Password123! \
         --ppdm-password-file=/home/admin/.ppdm_pass \
         --is-multivlan-enabled=no \
-        --proxmox-inventory-source=${PROXMOX_IP}
+        --proxmox-inventory-source=${PROXMOX_IP} \
+        --proxmox-capacity-percentage=${PROXY_SIZE}
 
       echo ""
       echo "Installation complete!"

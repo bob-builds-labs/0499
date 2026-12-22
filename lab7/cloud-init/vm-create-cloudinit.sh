@@ -30,6 +30,20 @@ fi
 
 source "$VM_CONFIG"
 
+# Calculate CPU/memory based on PROXY_SIZE (default to 100 if not set)
+PROXY_SIZE="${PROXY_SIZE:-100}"
+
+if [ "${PROXY_SIZE}" = "100" ]; then
+    CORES=4
+    MEMORY=8192
+elif [ "${PROXY_SIZE}" = "50" ]; then
+    CORES=2
+    MEMORY=4096
+else
+    echo "Error: PROXY_SIZE must be 50 or 100 (default: 100)"
+    exit 1
+fi
+
 # Set CLOUD_INIT_DIR to script directory if not set
 CLOUD_INIT_DIR="${CLOUD_INIT_DIR:-${SCRIPT_DIR}}"
 
@@ -66,6 +80,7 @@ sed -e "s|\${STATIC_IP}|${STATIC_IP}|g" \
     -e "s|\${PROXMOX_IP}|${PROXMOX_IP}|g" \
     -e "s|\${PPDM_PASSWORD}|${PPDM_PASSWORD}|g" \
     -e "s|\${LOG_FILE}|${LOG_FILE}|g" \
+    -e "s|\${PROXY_SIZE}|${PROXY_SIZE}|g" \
     "${CLOUD_INIT_DIR}/user-data" > "${USER_DATA_GENERATED}"
 
 # Generate meta-data with variables substituted
